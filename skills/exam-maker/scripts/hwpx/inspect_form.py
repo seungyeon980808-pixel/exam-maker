@@ -234,13 +234,33 @@ def preview_replace(head_xml: str, rules, meta=None):
 
 
 def apply_rules(t: str, rules, meta) -> str:
+    """규칙을 차례로 적용한다. 한 번 바뀐 자리는 잠가 두어 뒤 규칙이 다시 바꾸지 않는다.
+    (예: 시험 이름이 「2학기 기말고사 대비 모의고사」일 때 1번 규칙이 넣은 「기말고사」를 2번 규칙이 또 바꾸던 문제)"""
     import html as _h
     s = _h.unescape(t)
     orig = s
+    locked = []  # 이미 바뀐 자리 [(시작, 끝)]
     for r in rules:
         try:
             to = r["to"].format_map(_Safe(meta))
-            s = re.sub(r["pattern"], lambda m: to, s)
+            # 「{semester}학기 {exam}」에서 시험 이름이 이미 「2학기 …」로 시작하면 학기를 두 번 쓰지 않는다
+            to = re.sub(r"(\d)\s*학기\s+\1\s*학기", r"\1학기", to)
+            hits = [m.span() for m in re.finditer(r["pattern"], s)
+                    if m.end() > m.start() and not any(m.start() < y and x < m.end() for x, y in locked)]
+            if not hits:
+                continue
+            out, last, new_locked = [], 0, []
+            for a, b in hits:
+                out.append(s[last:a])
+                na = sum(map(len, out))
+                out.append(to)
+                new_locked.append((na, na + len(to)))
+                last = b
+            out.append(s[last:])
+            # 앞에서 잠근 자리는 그 앞에서 늘고 준 만큼 옮긴다
+            locked = [(x + d, y + d) for x, y in locked
+                      for d in [sum(len(to) - (b - a) for a, b in hits if b <= x)]] + new_locked
+            s = "".join(out)
         except re.error as e:
             print("[경고] replace 규칙 정규식 오류 %r: %s" % (r.get("pattern"), e))
     return t if s == orig else _h.escape(s, quote=False)

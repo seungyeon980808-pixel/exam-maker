@@ -32,7 +32,7 @@ v = ver(["typst", "--version"]); line(bool(v), "Typst (해설지 PDF)", v or "�
 v = ver(["codex", "--version"]); line(bool(v), "Codex CLI (GPT 격리 풀이·그림)", v or "없음 → npm i -g @openai/codex")
 auth = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "auth.json"
 line(auth.exists(), "Codex 로그인", "됨" if auth.exists() else "안 됨 → 명령 창에서 codex login (ChatGPT 계정)")
-for mod, pipname, why in (("pymupdf", "pymupdf", "PDF 읽기·자르기·쪽 그림"), ("PIL", "pillow", "그림 처리")):
+for mod, pipname, why in (("pymupdf", "pymupdf", "PDF 읽기·자르기·쪽 그림"), ("PIL", "pillow", "그림 처리"), ("fontTools", "fonttools", "도식 수식 글자")):
     line(importlib.util.find_spec(mod) is not None, f"파이썬 {pipname} ({why})", "" if importlib.util.find_spec(mod) else f"없음 → python -m pip install {pipname}")
 if platform.system() == "Windows":
     has = importlib.util.find_spec("pyhwpx") is not None or importlib.util.find_spec("win32com") is not None
@@ -41,6 +41,20 @@ if platform.system() == "Windows":
     line(hwp, "한글(한컴오피스) 설치", "" if hwp else "못 찾음 — 설치 위치가 다르면 무시해도 됨")
 else:
     print("ℹ️  윈도우가 아니라 한글 자동화(hwp→hwpx, 쪽 그림)는 건너뜁니다. hwpx 만들기는 됩니다.")
+# 도식·그래프 도구: 브라우저(Chrome·Edge)로 PNG를 뜬다
+sys.path.insert(0, str(Path(__file__).resolve().parent / "diagram"))
+try:
+    from locate import find_browser, find_hwp_eq_font
+    br = find_browser()
+    line(bool(br), "Chrome 또는 Edge (도식·그래프 PNG)", br or "없음 → Chrome을 설치하거나 EXAM_MAKER_BROWSER에 실행 파일 경로")
+    eq = find_hwp_eq_font()
+    print("ℹ️  도식 수식 글꼴: " + (f"한컴 HYHWPEQ ({eq})" if eq else "공개 글꼴 Latin Modern(함께 듦) — 한컴오피스가 있으면 HYHWPEQ를 씀"))
+except Exception as e:
+    line(False, "도식 도구 확인", str(e))
+gdir = Path(os.environ.get("EXAM_MAKER_HOME", Path.home() / ".exam-maker")) / "graph" / "node_modules"
+gok = (gdir / "katex").exists() and (gdir / "playwright-core").exists()
+graph = Path(__file__).resolve().parent / "graph" / "draw.cjs"
+print(("✅" if gok else "ℹ️ ") + " 그래프 도구 " + ("준비됨" if gok else f"아직 받기 전(처음 그릴 때 자동, 미리 받기: node \"{graph}\" --setup)"))
 fig = Path.home() / ".claude" / "plugins" / "marketplaces" / "5e-figure" / "figure.mjs"
 print(("✅" if fig.exists() else "ℹ️ ") + " 5E 그림 엔진(5e-figure) " + ("설치됨" if fig.exists() else "없음 → install.ps1을 다시 실행하면 같이 설치(없어도 gpt_image.py로 대신함)"))
 mcp = Path(os.environ.get("EXAM_MAKER_HOME", Path.home() / ".exam-maker")) / "curriculum-mcp" / "node_modules" / "korean-secondary-learning-map-mcp"

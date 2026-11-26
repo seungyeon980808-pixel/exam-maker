@@ -1,4 +1,4 @@
-# 원본이 없을 때: GPT(Codex 로그인, 이미지 생성 기능)로 시험지용 그림을 만든다. Claude가 직접 그리지 않는다.
+# 사진·삽화용(그림 엔진 5e-figure가 없을 때): GPT(Codex 로그인, 이미지 생성 기능)로 시험지용 그림을 만든다. 도식·그래프는 scripts/diagram·scripts/graph로 직접 그린다.
 # 실행: python gpt_image.py "<그림 요청>" <출력.png> [--ref 참고그림.png ...] [--style 선화|사진]
 #   --ref: 바꿔 그릴 원본(교과서 그림 등)이나 참고 그림. 원본을 시험지용 흑백 선화로 다시 그릴 때 쓴다.
 # 필요: npm i -g @openai/codex  →  codex login (ChatGPT 계정)
