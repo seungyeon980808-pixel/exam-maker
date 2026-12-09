@@ -16,13 +16,100 @@ https://github.com/seungyeon980808-pixel/exam-maker 설치해 줘
 > 2. **맥**이면: `brew install node python typst` → `python3 -m pip install pymupdf pillow fonttools` → `npm i -g @openai/codex @anthropic-ai/claude-code` → `claude plugin marketplace add seungyeon980808-pixel/exam-maker` → `claude plugin install exam-maker@exam-maker` → `codex login`.
 > 3. 끝나면 사용자에게 **Claude 앱을 완전히 껐다 켜라**고 안내하고, 다시 켠 뒤 「기말고사 출제를 시작하자」라고 말하면 된다고 알려 준다. 플러그인이 켜지면 `exam-maker` 스킬과 `curriculum-kr-secondary` MCP가 보인다.
 
-선생님과 Claude가 대화하며 중간·기말고사 한 세트를 처음부터 만드는 스킬입니다.
+선생님과 Claude가 대화하며 중간·기말고사 한 세트를 처음부터 만들고, 인쇄 직전까지 확실하게 검토하는 스킬입니다.
+실제 학교 기말고사를 처음부터 끝까지 만들며 다듬은 방식입니다. 자세한 규칙은 [`docs/작업흐름.md`](docs/작업흐름.md)에 있습니다.
 
+> 0.2.0을 만드는 중입니다. 아래에서 **(0.2.0)** 표시가 있는 것은 계획된 기능이고, 화면은 시안입니다.
+
+## 구조 한눈에
+
+```mermaid
+graph TB
+    subgraph MAKE[① 만들기]
+        direction LR
+        SRC[교과서 · 교육과정<br/>학습지 · 학교 양식] --> PLAN[출제 계획표]
+        PLAN --> DRAFT[초안 40문항]
+        DRAFT --> |남김| PICK[20문항]
+        DRAFT -.-> |버림| SPARE[예비 문항]
+    end
+
+    subgraph REFINE[② 다듬기 · 판마다 반복]
+        direction LR
+        VIEW[양식 모습 시안<br/>유지 / 고칠 것] --> FIG[그림]
+        FIG --> CHECK[격리 검사<br/>GPT · Claude]
+        CHECK --> WORD[문구 확정]
+    end
+
+    subgraph HWP[③ 한글]
+        direction LR
+        HWPX[양식 hwpx<br/>시험지 · 정답표] --> TYPESET[최종 조판<br/>선생님]
+    end
+
+    subgraph FINAL[④ 인쇄 전 최종 검토]
+        direction LR
+        SCAN[인쇄본 대조] --> TRIO[3자 격리 풀이<br/>GPT · Claude · 제미나이]
+        TRIO --> CROSS[교차 판정]
+        CROSS --> KEY[정답지 · 배점 대조]
+    end
+
+    MAKE --> REFINE --> HWP --> FINAL --> DONE[v1.0 시험지 · 정답표 · 해설 · 검토 용지]
 ```
-질문(범위·배점·양식) → 출제 계획표 → 문항 쓰기 → 코멘트판 시안 ⇄ 코멘트·수정(판 올리기)
-   → 그림(원본 재활용 → 도식·그래프는 직접 → 사진·삽화만 그림 엔진) → GPT·Claude 격리 풀이 + 교과서·수준·교육과정 대조
-   → 학교 양식 한글(hwpx) 시험지·정답표 → 한글에서 마지막 조판 → 정답과 해설·문항 검토 용지 → v1.0
+
+## 작업 흐름
+
+주황 마름모는 선생님이 판단하는 곳, 파란 점선은 되돌아가는 고리입니다.
+
+```mermaid
+flowchart TB
+    SRC[교과서 · 교육과정 · 학습지 · 학교 양식] --> PLAN[출제 계획표<br/>성취기준 × 난이도 × 유형]
+    PLAN --> DRAFT[초안 40문항<br/>글만]
+    DRAFT --> PICK{선생님<br/>남김 / 버림}
+    PICK -->|버림| SPARE[예비 문항<br/>재시험 · 학습지]
+    PICK -->|남김 20| VIEW[양식 모습 시안 v0.x]
+    VIEW --> FIG[그림 넣기]
+    FIG --> CHECK[격리 검사<br/>GPT · Claude 따로 풀기]
+    CHECK --> REVIEW{선생님 검토<br/>시안 + 점검표}
+    REVIEW -->|고칠 것| WORD[문구 확정 대화]
+    WORD -->|판 올리기<br/>유지한 문항은 잠금| VIEW
+    REVIEW -->|모두 유지| HWPX[학교 양식 hwpx<br/>시험지 · 정답표]
+    HWPX --> TYPESET[선생님이 한글에서<br/>최종 조판]
+    TYPESET --> SCAN[인쇄본 대조]
+    SCAN --> TRIO[3자 격리 풀이<br/>GPT · Claude · 제미나이]
+    TRIO --> CROSS[교차 판정<br/>타당 / 일리 / 과함]
+    CROSS --> FINALQ{선생님<br/>고칠 곳?}
+    FINALQ -->|있음| FIX[hwpx 고치기]
+    FIX -->|다시 확인| SCAN
+    FINALQ -->|없음| KEY[정답지 · 배점 대조]
+    KEY --> DONE([v1.0 시험지 · 정답표 · 해설 · 검토 용지])
+
+    classDef teacher fill:#fff4e5,stroke:#d4a056,color:#1f2328
+    classDef loop fill:#eef3fb,stroke:#1f4e8c,color:#1f2328
+    classDef done fill:#1f4e8c,stroke:#1f4e8c,color:#fff
+    class PICK,REVIEW,FINALQ,TYPESET teacher
+    class WORD,FIX loop
+    class DONE done
+    linkStyle 9,17 stroke:#1f4e8c,stroke-width:2px,stroke-dasharray:5 4
 ```
+
+## 화면 (예시 문항은 지어낸 가짜입니다)
+
+**코멘트판 · 판 비교** — 왼쪽 이전 판 | 바뀐 판(바뀐 곳 노란 칠), 오른쪽 정답·의도·근거·해설·격리 풀이 검토, 아래 코멘트 칸. 적으면 바로 저장되고 Claude가 읽어 반영합니다.
+![코멘트판 판 비교](docs/images/board-compare.png)
+
+**출제 오류·범위 점검표 (PDF)** — GPT·Claude 격리 풀이 결과를 「권장 / 선택 / 두어도 됨 / 이미 정함」으로 나누고, 고칠 문장과 정답 영향을 붙입니다.
+![점검표](docs/images/check-report.png)
+
+**(0.2.0) 초안 고르기판** — 계획표 칸마다 안 A·안 B를 나란히 놓고 「남김 / 버림」. 버린 안은 예비 문항으로.
+![초안 고르기판](docs/images/pick.png)
+
+**(0.2.0) 유지 잠금 / 고칠 것** — 문항마다 「유지」를 누르면 다음 판에서 건드리지 않습니다.
+![유지 잠금](docs/images/board-keep.png)
+
+**(0.2.0) 인쇄 전 최종 검토 (PDF)** — 정답지·GPT·Claude·제미나이 대조와, 한 모델의 지적을 나머지 둘이 판정한 결과.
+![인쇄 전 최종 검토](docs/images/final-review.png)
+
+**(0.2.0) 코멘트판 다듬기 시안** — 같은 구조로 문항 번호 줄, 한 장 안 판 비교, 표로 정리한 격리 풀이, 한 줄 코멘트, 휴대폰 화면.
+![코멘트판 다듬기 시안](docs/images/board-redesign.png)
 
 ## 들어 있는 것
 | 폴더 | 하는 일 |
