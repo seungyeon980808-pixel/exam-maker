@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
       - uses: typst-community/setup-typst@v4
-      - run: python -m pip install pymupdf pillow
+      - run: python -m pip install pymupdf pillow fonttools
       - name: 시험 보안 검사
         run: python tools/guard.py
       - name: 설치 확인 도구
@@ -49,6 +49,24 @@ jobs:
           ls out/해설
       - name: 교육과정 MCP 실행기
         run: node tools/test_mcp.mjs
+      - name: 양식 머리 글 바꾸기(한 번 바뀐 글은 다시 안 바뀜)
+        env: { PYTHONUTF8: '1' }
+        run: |
+          cd skills/exam-maker/scripts/hwpx
+          python -c "import inspect_form as I; m=dict(school='예시중학교',grade='2',subject='과학',exam='2학기 기말고사 대비 모의고사',semester='2',year='2026'); r=I.apply_rules('2026학년도 2학기 기말고사 ○○과',I.DEFAULT_REPLACE,m); print(r); assert r=='2026학년도 2학기 기말고사 대비 모의고사 과학과', r"
+      - name: 그래프 도구(설계서 → PNG)
+        run: |
+          G=skills/exam-maker/scripts/graph
+          node $G/draw.cjs --setup
+          node $G/draw.cjs --check $G/examples/*.json
+          node $G/draw.cjs $G/examples/속도-시간.json out/그래프/속도-시간.png $G/examples/점-그래프.json out/그래프/점-그래프.png $G/examples/로그축-모서리.json out/그래프/로그축.png
+          test -s out/그래프/속도-시간.png && test -s out/그래프/로그축.png
+      - name: 도식 도구(공개 글꼴)
+        env: { EXAM_MAKER_EQ_FONT: latin-modern, PYTHONUTF8: '1' }
+        run: |
+          python skills/exam-maker/scripts/diagram/lib.py
+          python skills/exam-maker/scripts/diagram/example.py out/도식
+          test -s out/도식/빗면_예시.png
 
   install:
     runs-on: windows-latest

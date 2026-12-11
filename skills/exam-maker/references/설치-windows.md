@@ -13,7 +13,7 @@ winget install Git.Git
 
 ## 2. 파이썬 도구·Codex
 ```powershell
-python -m pip install pymupdf pillow pyhwpx pywin32
+python -m pip install pymupdf pillow fonttools pyhwpx pywin32
 npm install -g @openai/codex
 codex login
 ```

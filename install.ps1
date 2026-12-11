@@ -1,7 +1,7 @@
 # exam-maker 한 번에 설치 (윈도우 PowerShell)
 # 실행: irm https://raw.githubusercontent.com/seungyeon980808-pixel/exam-maker/main/install.ps1 | iex
 #   또는 저장소를 받은 뒤: pwsh -File install.ps1 [-SkipLogin]   (이 파일은 BOM 없는 UTF-8이라 irm|iex·PowerShell 7에 맞춤)
-# 하는 일: Node·Python·Typst·Git 설치(없을 때만) → 파이썬 도구 → Codex·Claude 명령줄 → exam-maker·5e-figure 플러그인 → codex login → 설치 확인
+# 하는 일: Node·Python·Typst·Git 설치(없을 때만) → 파이썬 도구 → Codex·Claude 명령줄 → exam-maker·5e-figure 플러그인 → 교육과정 MCP·그래프 도구 미리 받기 → codex login → 설치 확인
 # 이미 있는 것은 건너뛰므로 여러 번 실행해도 된다. 시험 파일은 아무것도 내려받거나 올리지 않는다.
 param([switch]$SkipLogin)
 
@@ -39,9 +39,9 @@ if (Works 'git' '--version') { Ok "$(git --version)" } else { Winget-Install 'Gi
 Refresh-Path
 foreach ($c in @('node', 'python', 'typst', 'git')) { if (-not (Works $c '--version')) { Warn "$c 를 아직 찾지 못했습니다(설치 직후면 PowerShell을 다시 열고 이 스크립트를 한 번 더 실행)."; $fail += $c } }
 
-Step "2/6 파이썬 도구 (PDF·그림·한글 자동화)"
-python -m pip install --user --upgrade --quiet pymupdf pillow pyhwpx pywin32 2>&1 | Out-Host
-if ($LASTEXITCODE -eq 0) { Ok "pymupdf · pillow · pyhwpx · pywin32" } else { Warn "파이썬 도구 설치 실패"; $fail += 'pip' }
+Step "2/6 파이썬 도구 (PDF·그림·도식·한글 자동화)"
+python -m pip install --user --upgrade --quiet pymupdf pillow fonttools pyhwpx pywin32 2>&1 | Out-Host
+if ($LASTEXITCODE -eq 0) { Ok "pymupdf · pillow · fonttools · pyhwpx · pywin32" } else { Warn "파이썬 도구 설치 실패"; $fail += 'pip' }
 
 Step "3/6 Codex(GPT) · Claude 명령줄"
 if (-not (Works 'codex' '--version')) { npm install -g @openai/codex 2>&1 | Out-Host; Refresh-Path }
@@ -68,11 +68,17 @@ else { claude plugin install 5e-figure@5e-figure 2>&1 | Out-Host }
 $plugins = (claude plugin list 2>&1) -join "`n"
 if ($plugins -match '5e-figure@5e-figure') { Ok "5e-figure(그림 엔진) 설치됨" } else { Warn "그림 엔진 설치 실패(그림은 GPT 대체 도구로 만듭니다)" }
 
-Step "5/6 교육과정 MCP 미리 받기"
+Step "5/6 교육과정 MCP · 그래프 도구 미리 받기"
 $root = Join-Path $HOME '.claude\plugins\marketplaces\exam-maker'
 if (Test-Path (Join-Path $root 'tools\test_mcp.mjs')) {
   node (Join-Path $root 'tools\test_mcp.mjs') 2>$null | Out-Host
   if ($LASTEXITCODE -eq 0) { Ok "교육과정 MCP 준비됨" } else { Warn "교육과정 MCP 준비 실패(Claude 앱이 처음 연결할 때 다시 시도합니다)" }
+}
+# 그래프 도구: katex·playwright-core를 ~/.exam-maker/graph 에 받고, 그릴 브라우저(Edge·Chrome)를 확인
+$graph = Join-Path $root 'skills\exam-maker\scripts\graph\draw.cjs'
+if (Test-Path $graph) {
+  node $graph --setup 2>&1 | Out-Host
+  if ($LASTEXITCODE -eq 0) { Ok "그래프 도구 준비됨" } else { Warn "그래프 도구 준비 실패(처음 그래프를 그릴 때 다시 시도합니다)" }
 }
 
 Step "6/6 ChatGPT(Codex) 로그인"
